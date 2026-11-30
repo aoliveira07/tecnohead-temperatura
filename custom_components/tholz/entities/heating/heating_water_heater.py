@@ -220,7 +220,7 @@ class HeatingWaterHeater(WaterHeaterEntity):
         return UnitOfTemperature.CELSIUS
 
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         config = get_heating_water_heater_config(self._state)
         sensor_keys = (config["sensor_key"], *config.get("sensor_key_fallbacks", ()))
         for sensor_key in sensor_keys:
