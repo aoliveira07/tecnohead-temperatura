@@ -1,7 +1,6 @@
 """Water heater current temperature across legacy and current structures."""
 
 import pytest
-from homeassistant.components.water_heater import STATE_HEAT_PUMP
 
 from custom_components.tholz.entities.heating.heating_water_heater import (
     get_heating_water_heaters,
@@ -91,5 +90,50 @@ async def test_basic_smartheat_snapshot_uses_requested_air_conditioner_icon(
 
     assert water_heater.icon == "mdi:air-conditioner"
     assert water_heater.current_temperature == 37.1
-    assert water_heater.target_temperature == 62.0
-    assert water_heater.current_operation == STATE_HEAT_PUMP
+    assert water_heater.target_temperature == 45.0
+    assert water_heater.min_temp == 30.0
+    assert water_heater.max_temp == 60.0
+    assert water_heater.current_operation == "Automático"
+
+
+@pytest.mark.asyncio
+async def test_smartheat_boiler_setpoint_writes_electric_support_channel(
+    hass, entry, manager, client
+):
+    client.get_status.return_value = {
+        "id": 21534,
+        "heatings": {
+            "heat0": {
+                "type": 3,
+                "opMode": 2,
+                "sp": 620,
+                "minSp": 400,
+                "maxSp": 900,
+                "t2": 371,
+            },
+            "heat1": {
+                "type": 5,
+                "opMode": 0,
+                "sp": 450,
+                "minSp": 300,
+                "maxSp": 600,
+                "t2": 371,
+            },
+        },
+    }
+    data = await manager.get_status()
+    water_heater = get_heating_water_heaters(hass, entry, manager, data)[0]
+    client.set_status.return_value = data
+
+    await water_heater.async_set_temperature(temperature=47.0)
+
+    client.set_status.assert_called_once_with(
+        {
+            "heatings": {
+                "heat1": {
+                    **data["heatings"]["heat1"],
+                    "sp": 470,
+                }
+            }
+        }
+    )

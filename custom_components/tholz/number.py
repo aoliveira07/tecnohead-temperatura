@@ -1,5 +1,8 @@
 from .entities.led.led_effect_speed_number import get_led_effect_speed_numbers
 from .entities.monitor.monitor_number import get_monitor_preset_numbers
+from .entities.heating.heating_solar_setpoint_number import (
+    get_heating_solar_setpoint_numbers,
+)
 from .utils.const import DOMAIN
 
 
@@ -10,6 +13,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
         return
 
     entities = [
+        *get_heating_solar_setpoint_numbers(hass, entry, manager, data),
         *get_led_effect_speed_numbers(hass, entry, manager, data),
         *get_monitor_preset_numbers(hass, entry, manager, data),
     ]

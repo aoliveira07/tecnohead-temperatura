@@ -6,7 +6,6 @@ from homeassistant.components.water_heater import (
     STATE_OFF,
     STATE_PERFORMANCE,
     STATE_HEAT_PUMP,
-    STATE_ECO,
 )
 from homeassistant.const import UnitOfTemperature
 
@@ -59,10 +58,13 @@ HEATING_WATER_HEATER_CONFIG = {
         # identity requested for Tecnohead is the air-conditioner icon.
         "icon": "mdi:air-conditioner",
         "tholz_to_ha_opmode": {
-            HEATING_OP_MODE.DESLIGADO: STATE_OFF,
-            HEATING_OP_MODE.LIGADO: STATE_PERFORMANCE,
-            HEATING_OP_MODE.AUTOMATICO: STATE_HEAT_PUMP,
-            HEATING_OP_MODE.ECONOMICO: STATE_ECO,
+            # Keep the controller's terminology visible in Home Assistant.
+            # The solar channel is the mode controller, while its setpoint is
+            # exposed separately as "Limite Solar".
+            HEATING_OP_MODE.DESLIGADO: "Desligado",
+            HEATING_OP_MODE.LIGADO: "Ligado",
+            HEATING_OP_MODE.AUTOMATICO: "Automático",
+            HEATING_OP_MODE.ECONOMICO: "Econômico",
         },
     },
     HEATING_TYPE.TROCADOR_CALOR_FAIRLAND: {
@@ -114,6 +116,20 @@ def get_opmode_maps(state):
     return tholz_to_ha_opmode, ha_to_tholz_opmode
 
 
+def _get_target_channel(data, heating_key, state):
+    """Use the electric-support setpoint as the boiler target when present."""
+    if get_heating_type(state) != HEATING_TYPE.SOLAR_RESIDENCIAL:
+        return heating_key, state
+
+    for candidate_key, candidate_state in get_valid_heatings(data):
+        if candidate_key == heating_key:
+            continue
+        if get_heating_type(candidate_state) == HEATING_TYPE.APOIO_ELETRICO:
+            return candidate_key, candidate_state
+
+    return heating_key, state
+
+
 def get_heating_water_heaters(hass, entry, manager, data):
     device_info = get_device_info(entry, data)
     heating_water_heaters = []
@@ -130,6 +146,7 @@ def get_heating_water_heaters(hass, entry, manager, data):
                 device_info,
                 heating_key,
                 state,
+                data,
             )
         )
 
@@ -137,7 +154,7 @@ def get_heating_water_heaters(hass, entry, manager, data):
 
 
 class HeatingWaterHeater(WaterHeaterEntity):
-    def __init__(self, hass, entry, manager, device_info, heating_key, state):
+    def __init__(self, hass, entry, manager, device_info, heating_key, state, data):
         self._hass = hass
         self._entry = entry
         self._manager = manager
@@ -145,6 +162,11 @@ class HeatingWaterHeater(WaterHeaterEntity):
         self._heating_key = heating_key
 
         self._state = state
+        self._target_heating_key, self._target_state = _get_target_channel(
+            data,
+            heating_key,
+            state,
+        )
 
         self._attr_should_poll = True
         self._attr_scan_interval = ENTITIES_SCAN_INTERVAL
@@ -152,13 +174,25 @@ class HeatingWaterHeater(WaterHeaterEntity):
     async def async_update(self):
         data = await self._manager.get_status()
         self._state = get_in(data, self._heating_key)
+        self._target_heating_key, self._target_state = _get_target_channel(
+            data, self._heating_key, self._state
+        )
 
     async def async_set_temperature(self, **kwargs):
         data = await self._manager.get_status()
         self._state = get_in(data, self._heating_key)
+        self._target_heating_key, self._target_state = _get_target_channel(
+            data, self._heating_key, self._state
+        )
 
-        self._state["sp"] = int(kwargs.get("temperature") * 10)
-        await self._manager.set_status(set_in({}, self._heating_key, self._state))
+        target_state = deepcopy(self._target_state)
+        target_state["sp"] = int(kwargs.get("temperature") * 10)
+        data = await self._manager.set_status(
+            set_in({}, self._target_heating_key, target_state)
+        )
+        if data and isinstance(data, dict):
+            self._state = get_in(data, self._heating_key, self._state)
+            self._target_state = get_in(data, self._target_heating_key, target_state)
 
     async def async_set_operation_mode(self, operation_mode):
         data = await self._manager.get_status()
@@ -177,6 +211,9 @@ class HeatingWaterHeater(WaterHeaterEntity):
         data = await self._manager.set_status(set_in({}, self._heating_key, state))
         if data and isinstance(data, dict):
             self._state = get_in(data, self._heating_key, self._state)
+            self._target_heating_key, self._target_state = _get_target_channel(
+                data, self._heating_key, self._state
+            )
 
     @property
     def temperature_unit(self):
@@ -194,17 +231,17 @@ class HeatingWaterHeater(WaterHeaterEntity):
 
     @property
     def target_temperature(self):
-        return self._state.get("sp", 0) / 10
+        return self._target_state.get("sp", 0) / 10
 
     @property
     def target_temperature_step(self):
-        step = self._state.get("stepSp")
+        step = self._target_state.get("stepSp")
         return step / 10 if step is not None else 1.0
 
     @property
     def min_temp(self):
         config = get_heating_water_heater_config(self._state)
-        min_sp = self._state.get("minSp")
+        min_sp = self._target_state.get("minSp")
         if min_sp is not None:
             return min_sp / 10
         if config.get("min_temp") is not None:
@@ -214,7 +251,7 @@ class HeatingWaterHeater(WaterHeaterEntity):
     @property
     def max_temp(self):
         config = get_heating_water_heater_config(self._state)
-        max_sp = self._state.get("maxSp")
+        max_sp = self._target_state.get("maxSp")
         if max_sp is not None:
             return max_sp / 10
         if config.get("max_temp") is not None:

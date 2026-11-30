@@ -96,9 +96,9 @@ async def test_failed_water_heater_setpoint_write_does_not_change_read_snapshot(
     client.set_status.return_value = False
     original = deepcopy(data)
     await entity.async_set_temperature(temperature=40.5)
-    expected = deepcopy(original["heatings"]["h1"])
+    expected = deepcopy(original["heatings"]["h2"])
     expected["sp"] = 405
-    client.set_status.assert_called_once_with({"heatings": {"h1": expected}})
+    client.set_status.assert_called_once_with({"heatings": {"h2": expected}})
     assert await manager.get_sensor_status() == original
     assert len(get_heating_water_heaters(hass, entry, manager, data)) == 1
 

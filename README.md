@@ -13,7 +13,8 @@ compatibilidade das entidades já existentes.
 ## O que ela faz
 
 - lê temperaturas, setpoints, firmware, erros e estado do controlador;
-- controla o modo de operação e a temperatura-alvo do aquecimento;
+- controla o modo de operação e a temperatura-alvo da água;
+- separa a meta do Boiler do setpoint/limite Solar, como no aplicativo THOLZ;
 - publica sensores para canais de apoio elétrico e a gás;
 - conversa diretamente com o equipamento pela rede local usando TCP/JSON;
 - continua funcionando sem internet: o aplicativo em nuvem da THOLZ não é
@@ -56,7 +57,8 @@ Em um SmartHeat com o canal principal configurado como aquecimento residencial,
 a integração cria, entre outras entidades:
 
 - um controle `water_heater` para o boiler/aquecimento, com temperatura atual,
-  meta e modos desligado, ligado, automático e econômico;
+  meta da água e modos desligado, ligado, automático e econômico;
+- um controle numérico **Limite Solar** para o setpoint Solar independente;
 - sensores de temperatura dos canais disponíveis;
 - sensor de temperatura-alvo do apoio elétrico, quando esse canal existir;
 - estado, firmware, identificador e erros do controlador;
@@ -65,6 +67,19 @@ a integração cria, entre outras entidades:
 O nome final das entidades é derivado do nome escolhido no fluxo de
 configuração. A entidade principal pode continuar aparecendo como `Boiler` no
 nome, mas terá o ícone de ar-condicionado no Home Assistant.
+
+No equipamento usado pelo Tecnohead, a leitura do aplicativo fica assim:
+
+| Informação | Canal THOLZ | Exemplo |
+| --- | --- | --- |
+| Meta do Boiler/água | Apoio elétrico (`type: 5`) | `45 °C` |
+| Condição atual da água | `T2` do Boiler | `35 °C` |
+| Limite/setpoint Solar | Solar residencial (`type: 3`) | `62 °C` |
+
+Assim, alterar a temperatura no cartão **Boiler** altera a meta da água; alterar
+**Limite Solar** altera somente o setpoint permitido para o Solar. Os dois
+comandos são enviados localmente ao controlador e permanecem independentes da
+internet.
 
 ## Instalação manual
 
