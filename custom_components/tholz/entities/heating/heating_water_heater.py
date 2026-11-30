@@ -230,7 +230,7 @@ class HeatingWaterHeater(WaterHeaterEntity):
         return None
 
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self._target_state.get("sp", 0) / 10
 
     @property

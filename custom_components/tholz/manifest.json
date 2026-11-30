@@ -8,5 +8,5 @@
   "documentation": "https://github.com/aoliveira07/tecnohead-temperatura",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/aoliveira07/tecnohead-temperatura/issues",
-  "version": "0.5.2"
+  "version": "0.5.3"
 }
