@@ -216,7 +216,7 @@ class HeatingWaterHeater(WaterHeaterEntity):
             )
 
     @property
-    def temperature_unit(self):
+    def native_temperature_unit(self):
         return UnitOfTemperature.CELSIUS
 
     @property
