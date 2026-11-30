@@ -54,7 +54,10 @@ HEATING_WATER_HEATER_CONFIG = {
         # nesse caso a temperatura atual cai para t2 (reservatório).
         "sensor_key_fallbacks": ["t2"],
         "name": "Boiler",
-        "icon": "mdi:water-boiler",
+        # The controller is still exposed as a water_heater entity so Home
+        # Assistant keeps the correct heating/setpoint semantics. The visual
+        # identity requested for Tecnohead is the air-conditioner icon.
+        "icon": "mdi:air-conditioner",
         "tholz_to_ha_opmode": {
             HEATING_OP_MODE.DESLIGADO: STATE_OFF,
             HEATING_OP_MODE.LIGADO: STATE_PERFORMANCE,

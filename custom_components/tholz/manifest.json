@@ -1,12 +1,12 @@
 {
   "domain": "tholz",
-  "name": "Tholz",
+  "name": "Tecnohead Temperatura",
   "codeowners": [
-    "@felippepuhle"
+    "@aoliveira07"
   ],
   "config_flow": true,
-  "documentation": "https://github.com/felippepuhle/tholz-hass-integration",
+  "documentation": "https://github.com/aoliveira07/tecnohead-temperatura",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/felippepuhle/tholz-hass-integration/issues",
-  "version": "0.3.3"
+  "issue_tracker": "https://github.com/aoliveira07/tecnohead-temperatura/issues",
+  "version": "0.4.0"
 }

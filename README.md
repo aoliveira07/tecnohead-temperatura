@@ -1,108 +1,87 @@
-[![GitHub Release](https://img.shields.io/github/release/felippepuhle/tholz-hass-integration.svg?style=flat-square)](https://github.com/felippepuhle/tholz-hass-integration/releases)
-[![License](https://img.shields.io/github/license/felippepuhle/tholz-hass-integration.svg?style=flat-square)](https://github.com/felippepuhle/tholz-hass-integration/LICENSE)
-[![hacs](https://img.shields.io/badge/HACS-default-orange.svg?style=flat-square)](https://hacs.xyz)
+[![GitHub Release](https://img.shields.io/github/release/aoliveira07/tecnohead-temperatura.svg?style=flat-square)](https://github.com/aoliveira07/tecnohead-temperatura/releases)
+[![License](https://img.shields.io/github/license/aoliveira07/tecnohead-temperatura.svg?style=flat-square)](https://github.com/aoliveira07/tecnohead-temperatura/blob/main/LICENSE)
+[![HACS](https://img.shields.io/badge/HACS-custom-orange.svg?style=flat-square)](https://hacs.xyz)
 
-# Tholz Home Assistant Integration
+# Tecnohead Temperatura
 
-This custom integration provides control and monitoring for **Tholz Smart devices**. The following models have been tested:
+Integração local para controladores THOLZ SmartHeat/Smart Pool no Home
+Assistant. O projeto é um fork independente de
+[`felippepuhle/tholz-hass-integration`](https://github.com/felippepuhle/tholz-hass-integration),
+mantendo o domínio interno `tholz` para aproveitar o protocolo e preservar a
+compatibilidade das entidades já existentes.
 
-- **Tholz Smart Pool v2**  
-- **Tholz Smart Heat v2**  
-- **Tholz TLS Smart**
+## O que ela faz
 
-Chlorinator monitor support is implemented for **THC30, THC45, THC60, and THC80**. It has been tested on the **THC45**; the other chlorinator models have not been independently tested.
+- lê temperaturas, setpoints, firmware, erros e estado do controlador;
+- controla o modo de operação e a temperatura-alvo do aquecimento;
+- publica sensores para canais de apoio elétrico e a gás;
+- conversa diretamente com o equipamento pela rede local usando TCP/JSON;
+- continua funcionando sem internet: o aplicativo em nuvem da THOLZ não é
+  necessário para a comunicação do Home Assistant;
+- apresenta o controlador principal com o ícone `mdi:air-conditioner`, como
+  solicitado para o painel Tecnohead. A entidade continua sendo um
+  `water_heater` e não oferece refrigeração.
 
-### Features
+O controlador usado no ambiente Tecnohead foi detectado na rede local com o
+protocolo do projeto original. A porta padrão é `4000` e o comando de leitura é
+`{"command":"getDevice"}`; comandos de alteração usam `setDevice`.
 
-- **Sensors & Binary Sensors** (e.g., header and temperature sensors)  
-- **Water Heater Control** (heating entities)  
-- **Pump Controls** (switch entities)  
-- **Chlorinator monitoring and control**: salt level, water temperature, pool volume, salt required, water to replace, salt status, chlorine generation preset, and operation mode
+## Instalação pelo HACS
 
-> ⚠️ Some entities are still under development and will be added in future updates.
+1. Abra o HACS no Home Assistant.
+2. Em **Integrações**, abra o menu de repositórios personalizados.
+3. Adicione `aoliveira07/tecnohead-temperatura` como categoria **Integration**.
+4. Instale **Tecnohead Temperatura** e reinicie o Home Assistant.
+5. Vá para **Configurações → Dispositivos e serviços → Adicionar integração**
+   e selecione **Tecnohead Temperatura**.
 
-## Heating readings and backup targets
+## Configuração do controlador
 
-Backup heating channels (`APOIO_ELETRICO` and `APOIO_GAS`) expose read-only
-**Temperatura Alvo Apoio Elétrico** and **Temperatura Alvo Apoio a Gás** sensors.
-Their values come from that channel's native `sp / 10`, in degrees Celsius,
-and follow subsequent device reads. They do not use the solar channel's target,
-create writable controls, or change existing water-heater/switch behavior.
-Legacy devices using `mode` instead of `type` are also supported. A recognized
-backup channel can be discovered even when its setpoint is initially missing;
-its sensor remains unavailable until a valid value is read.
+Para o equipamento configurado neste projeto, use:
 
-Heating temperature sensors and these backup target sensors fail closed:
+| Campo | Valor |
+| --- | --- |
+| Nome | `Tecnohead Temperatura` |
+| IP/host | `192.168.0.45` |
+| Porta TCP | `4000` |
+| Intervalo de leitura | `5` segundos |
 
-- Failed, empty, or structurally malformed reads invalidate the read cache;
-  missing channels, changed channel types, and missing/invalid numbers make the
-  corresponding sensors unavailable. Missing values are not reported as zero.
-  Numeric zero is valid; booleans, strings, NaN, and infinity are not.
-- The last successful native read expires after **three configured polling
-  intervals plus five seconds**, allowing missed polls and I/O/publication
-  latency. Freshness uses a monotonic clock, not wall time or HA `last_changed`.
-  This also detects a stopped or blocked poller without blocking sensor updates
-  on the device I/O lock or triggering extra reads from each unavailable entity.
-- An identical successful reading restores availability. Command acknowledgements
-  (including full or partial command responses) never replace the read snapshot
-  or renew its freshness. No per-poll heartbeat attributes are added.
-- Existing temperature unique IDs, names, and device association are preserved;
-  unavailable readings do not change entity identity.
+O host, a porta e o intervalo também podem ser alterados depois em **Opções**
+da integração. O IP deve permanecer reservado no roteador para evitar que o
+controlador mude de endereço.
 
-After installing or updating the integration files, a **Home Assistant restart
-is normally required** to load the new code and discover the added sensors.
-These regressions are tested offline with the real Home Assistant framework and
-mocked device I/O; this does not establish live controller/heating behavior.
+## Entidades esperadas
 
-## Development tests
+Em um SmartHeat com o canal principal configurado como aquecimento residencial,
+a integração cria, entre outras entidades:
 
-With Python 3.13, install `requirements-test.txt` and run:
+- um controle `water_heater` para o boiler/aquecimento, com temperatura atual,
+  meta e modos desligado, ligado, automático e econômico;
+- sensores de temperatura dos canais disponíveis;
+- sensor de temperatura-alvo do apoio elétrico, quando esse canal existir;
+- estado, firmware, identificador e erros do controlador;
+- switches auxiliares quando o modelo expuser esses canais.
+
+O nome final das entidades é derivado do nome escolhido no fluxo de
+configuração. A entidade principal pode continuar aparecendo como `Boiler` no
+nome, mas terá o ícone de ar-condicionado no Home Assistant.
+
+## Instalação manual
+
+Copie a pasta `custom_components/tholz` para a pasta
+`config/custom_components` do Home Assistant, reinicie o Home Assistant e
+adicione a integração pela interface. O método recomendado continua sendo o
+HACS, pois ele facilita atualizações.
+
+## Desenvolvimento e testes
 
 ```sh
+python -m pip install -r requirements-test.txt
 python -m pytest -p no:cacheprovider -q
 python -m ruff check --no-cache .
 python -m ruff format --no-cache --check .
 ```
 
-The test requirements retain the project's pinned Home Assistant version.
-PR CI runs the offline regression suite without controller access.
-
-## Installation
-
-The recommended installation method is via [HACS](https://hacs.xyz/):
-
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=felippepuhle&repository=tholz-hass-integration&category=integration)
-
-Notes:
-
-- HACS only installs the files; you still need to go to `Settings → Devices & Services` and add the integration manually.  
-- For manual installation (advanced users), copy `custom_components/tholz` to your Home Assistant `custom_components` directory.
-
-
-## Configuration
-
-After restarting, add the integration via the **Home Assistant UI**:
-
-1. Go to **Settings → Devices & Services → Add Integration → Tholz**.
-
-   <img src="https://iili.io/KAXQ6bI.png" alt="step1" width="400">
-
-2. Provide the required information:  
-
-   <img src="https://iili.io/KAXQrRp.png" alt="step2" width="350">
-
-     - **Name**: Friendly name for your device  
-     - **IP Address**: Device IP address  
-     - **Port**: Socket connection port  
-     - **Polling Interval**: How often (in seconds) device data is refreshed
-
-For an existing entry, update the host, port, or polling interval in the
-integration's **Options**. The entry reloads to apply the new values.
-
-## Example configuration in action
-
-**Controls:**  
-<img src="https://iili.io/KAXQixt.png" alt="controls" width="640">
-
-**Sensors:**  
-<img src="https://iili.io/KAXQLsn.png" alt="sensors" width="640">
+Os testes não acionam o aquecedor: eles usam respostas simuladas do
+controlador. Alterações de modo ou setpoint devem ser feitas somente quando o
+sistema hidráulico e a bomba estiverem em condições seguras.
